@@ -1,8 +1,11 @@
 """`delayClass`: a four-class delay label next to the binary ones.
 
 The binary labels (`trainDelayed`, `trainDisrupted`) say only whether a train was late. `delayClass`
-splits the delay into 0 = on time or early (delay <= 0), 1 = 0-5 min, 2 = 5-15 min,
-3 = more than 15 min **or cancelled**, with the upper edges in DELAY_CLASS_BOUNDS (edge included).
+splits the delay into the categories of the delay severity chart: 0 = no delay (delay <= 5, early
+trains included), 1 = low (6-15 min), 2 = medium (16-30 min), 3 = high (more than 30 min) **or
+cancelled**, with the upper edges in DELAY_CLASS_BOUNDS = (5, 15, 30) (edge included). The first
+edges, (0, 5, 15), split the on-time trains off and did not match the chart the results are read
+against.
 A cancelled train has no delay value, so it needs its own route into class 3 (the same reason
 `trainDisrupted` has one); a train with no delay that was not cancelled has no class and is dropped
 by stage 12 like it is for the numeric targets. The edges are independent of TRAIN_DELAY_MINUTES,
@@ -53,7 +56,8 @@ def _trained(tmp_path):
 
 def test_the_label_is_registered_as_a_multiclass_target():
     assert DELAY_CLASS_COLUMN == "delayClass"
-    assert DELAY_CLASS_BOUNDS == (0, 5, 15)
+    assert DELAY_CLASS_BOUNDS == (5, 15, 30)
+    assert DELAY_CLASS_NAMES == ["no_delay_0_5", "low_6_15", "medium_16_30", "high_over_30_or_cancelled"]
     assert len(DELAY_CLASS_NAMES) == len(DELAY_CLASS_BOUNDS) + 1
     assert MULTICLASS_PROBLEM == ["delayClass"]
     assert "delayClass" in CLASSIFICATION_PROBLEM
@@ -71,9 +75,9 @@ def test_the_binary_targets_are_unchanged_and_come_first():
 # --- the function --------------------------------------------------------------------------------------
 
 def test_class_edges_include_the_upper_bound():
-    delay = pd.Series([-3.0, 0.0, 0.5, 5.0, 5.1, 15.0, 15.1, 60.0])
+    delay = pd.Series([-3.0, 0.0, 5.0, 6.0, 15.0, 16.0, 30.0, 31.0, 60.0])
     out = delay_classes(delay, [False] * len(delay))
-    assert out.tolist() == [0, 0, 1, 1, 2, 2, 3, 3]
+    assert out.tolist() == [0, 0, 0, 1, 1, 2, 2, 3, 3]
 
 
 def test_a_cancelled_train_is_class_3_whatever_its_delay():
@@ -82,21 +86,21 @@ def test_a_cancelled_train_is_class_3_whatever_its_delay():
 
 
 def test_a_missing_delay_that_is_not_cancelled_has_no_class():
-    out = delay_classes(pd.Series([np.nan, 2.0]), [False, False])
+    out = delay_classes(pd.Series([np.nan, 8.0]), [False, False])
     assert out.isna().tolist() == [True, False]
     assert out.iloc[1] == 1
 
 
 def test_string_delays_are_coerced():
-    out = delay_classes(pd.Series(["3", "20", "x"], dtype=object), [False, False, False])
-    assert out.tolist()[:2] == [1, 3] and bool(out.isna().iloc[2])
+    out = delay_classes(pd.Series(["3", "40", "x"], dtype=object), [False, False, False])
+    assert out.tolist()[:2] == [0, 3] and bool(out.isna().iloc[2])
 
 
 # --- stage 4 -----------------------------------------------------------------------------------------------
 
 def _trains():
     return pd.DataFrame({
-        "differenceInMinutes": [-1.0, 3.0, 10.0, 40.0, np.nan, np.nan],
+        "differenceInMinutes": [-1.0, 10.0, 20.0, 40.0, np.nan, np.nan],
         "cancelled":           [False, False, False, False, True, False],
     })
 
@@ -112,8 +116,9 @@ def test_stage_4_adds_the_class_and_ignores_train_delay_minutes(_save, tmp_path,
 
 
 @patch(SAVE, return_value="/tmp/fake.parquet")
-def test_a_zero_threshold_binary_label_agrees_with_the_classes(_save, tmp_path):
-    with patch("src.preprocessing_pipeline.TRAIN_DELAY_MINUTES", 0):
+def test_a_five_minute_binary_label_agrees_with_the_classes(_save, tmp_path):
+    # Class 0 ends at 5 min, so at TRAIN_DELAY_MINUTES = 5 "disrupted" is exactly classes 1-3.
+    with patch("src.preprocessing_pipeline.TRAIN_DELAY_MINUTES", 5):
         out = _pre(tmp_path).add_train_delayed_feature(_trains()).iloc[:5]
     assert (out["trainDisrupted"] == (out["delayClass"] >= 1)).all()
 

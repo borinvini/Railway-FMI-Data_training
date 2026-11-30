@@ -1645,7 +1645,7 @@ class PreprocessingPipeline:
             df['trainDisrupted'] = df['trainDelayed'] | cancelled
 
             # Four delay classes next to the binary labels, so the same training-ready files serve
-            # every target. Its bounds are DELAY_CLASS_BOUNDS, not TRAIN_DELAY_MINUTES.
+            # every target. Its bounds are DELAY_CLASS_BOUNDS (5, 15, 30), not TRAIN_DELAY_MINUTES.
             df[DELAY_CLASS_COLUMN] = delay_classes(df[TRAIN_DELAYED_TARGET_COLUMN], cancelled)
 
             # Reorder columns to place trainDelayed after the target column

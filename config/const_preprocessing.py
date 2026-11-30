@@ -40,10 +40,11 @@ TRAIN_DELAY_MINUTES = 0
 # 'trainDisrupted' = delayed by more than TRAIN_DELAY_MINUTES OR cancelled. A cancelled train has no
 # delay value, so 'trainDelayed' alone can neither include nor label it. Switch to 'trainDelayed'
 # to train on the pure delay again (cancelled trains stay in the data either way).
-DEFAULT_TARGET_FEATURE = 'differenceInMinutes'
+DEFAULT_TARGET_FEATURE = 'delayClass'
 # Possible values: 'differenceInMinutes', 'differenceInMinutes_offset',
 # 'differenceInMinutes_eachStation_offset', 'trainDelayed', 'cancelled', 'trainDisrupted',
-# 'delayClass' (4 classes: on time / 0-5 / 5-15 / over 15 min or cancelled, see DELAY_CLASS_BOUNDS)
+# 'delayClass' (4 classes: no delay 0-5 / low 6-15 / medium 16-30 / high over 30 min or cancelled,
+# see DELAY_CLASS_BOUNDS)
 
 # Target column to use for calculating trainDelayed feature
 TRAIN_DELAYED_TARGET_COLUMN = 'differenceInMinutes'
@@ -137,14 +138,16 @@ VALID_TARGET_FEATURES = [
 
 # Four delay classes built in stage 4 from TRAIN_DELAYED_TARGET_COLUMN, independent of
 # TRAIN_DELAY_MINUTES (which only drives the binary labels). The class number grows with severity:
-#   0 = delay <= 0            on time or early
-#   1 = 0 < delay <= 5        slightly late
-#   2 = 5 < delay <= 15       late
-#   3 = delay > 15 OR cancelled   very late or cancelled (a cancelled train has no delay value)
+#   0 = delay <= 5            no delay (0-5 min, early trains included)
+#   1 = 5 < delay <= 15       low (6-15 min)
+#   2 = 15 < delay <= 30      medium (16-30 min)
+#   3 = delay > 30 OR cancelled   high (over 30 min) or cancelled (a cancelled train has no delay value)
+# The delay is in whole minutes, so 5 < delay <= 15 is 6-15. These are the categories of the
+# delay severity chart; the first edges (0, 5, 15) split the on-time trains off instead.
 # DELAY_CLASS_BOUNDS are the three upper edges of classes 0, 1, 2 (upper edge included).
 DELAY_CLASS_COLUMN = 'delayClass'
-DELAY_CLASS_BOUNDS = (0, 5, 15)
-DELAY_CLASS_NAMES = ['on_time', 'late_0_5', 'late_5_15', 'late_15_plus_or_cancelled']
+DELAY_CLASS_BOUNDS = (5, 15, 30)
+DELAY_CLASS_NAMES = ['no_delay_0_5', 'low_6_15', 'medium_16_30', 'high_over_30_or_cancelled']
 
 # Classification targets by kind. CLASSIFICATION_PROBLEM stays the union (every
 # `target in CLASSIFICATION_PROBLEM` check keeps working); src/cv_utils.target_kind tells the kinds apart.

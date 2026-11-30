@@ -11,7 +11,8 @@ Three kinds of grid, told apart by the JSON:
 - binary (trainDisrupted): ROC-AUC, PR-AUC lift over the base rate, F1 against
   f1_always_positive.
 - 4-class (target_type "multiclass"): one-vs-rest macro AUC, macro F1 against
-  f1_macro_majority, and the 4x4 confusion matrix collapsed to on time vs late.
+  f1_macro_majority, and the 4x4 confusion matrix collapsed to class 0 (no delay,
+  0-5 min) vs late.
 A grid mixing kinds is refused: one fetch is one grid.
 """
 import csv
@@ -23,7 +24,7 @@ import sys
 
 MODELS = {"999": "ridge", "1000": "xgb", "1001": "lgbm", "1002": "rf", "1003": "logreg"}
 ORDER = ("ridge", "xgb", "lgbm", "rf", "logreg")
-TOP_CLASS = "late_15_plus_or_cancelled"
+TOP_CLASS = "high_over_30_or_cancelled"
 
 
 def _result_files(scenario_dir):
